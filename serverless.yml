@@ -1,0 +1,84 @@
+service: medique-asaas-integration
+frameworkVersion: '4'
+
+plugins:
+  - serverless-dotenv-plugin
+  - serverless-offline
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  architecture: arm64
+  region: ${opt:region, 'sa-east-1'}
+  stage: ${opt:stage, 'dev'}
+  logRetentionInDays: 7
+  timeout: 10
+  memorySize: 256
+  environment:
+    STAGE: ${sls:stage}
+    AWS_NODEJS_CONNECTION_REUSE_ENABLED: '1'
+    TABLE_NAME: ${self:service}-${sls:stage}
+    RAW_EVENT_TTL_DAYS: ${env:RAW_EVENT_TTL_DAYS, '30'}
+    IDEMPOTENCY_TTL_HOURS: ${env:IDEMPOTENCY_TTL_HOURS, '72'}
+    ADMIN_API_KEY: ${ssm:/medique/${sls:stage}/adminApiKey~true, env:ADMIN_API_KEY}
+    ASAAS_WEBHOOK_TOKEN: ${ssm:/medique/${sls:stage}/asaasWebhookToken~true, env:ASAAS_WEBHOOK_TOKEN}
+    ASAAS_API_KEY: ${ssm:/medique/${sls:stage}/asaasApiKey~true, env:ASAAS_API_KEY, ''}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:Query
+          Resource:
+            - !GetAtt AppTable.Arn
+
+package:
+  patterns:
+    - '!**'
+    - 'dist/**'
+    - 'package.json'
+
+functions:
+  app:
+    handler: dist/src/handlers/httpHandler.main
+    description: API + Webhook em função única para custo mínimo
+    events:
+      - httpApi:
+          path: /{proxy+}
+          method: ANY
+      - httpApi:
+          path: /
+          method: ANY
+
+resources:
+  Resources:
+    AppTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:provider.environment.TABLE_NAME}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: pk
+            AttributeType: S
+          - AttributeName: sk
+            AttributeType: S
+        KeySchema:
+          - AttributeName: pk
+            KeyType: HASH
+          - AttributeName: sk
+            KeyType: RANGE
+        TimeToLiveSpecification:
+          AttributeName: ttl
+          Enabled: true
+
+  Outputs:
+    HttpApiUrl:
+      Value:
+        Fn::Sub: https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+      Export:
+        Name: ${self:service}-${sls:stage}-url
+    DynamoTableName:
+      Value: ${self:provider.environment.TABLE_NAME}
