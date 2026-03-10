@@ -1,0 +1,27 @@
+{
+  "id": "evt_001",
+  "event": "PAYMENT_RECEIVED",
+  "dateCreated": "2026-01-20T10:00:00Z",
+  "payment": {
+    "id": "pay_001",
+    "customer": "cus_001",
+    "value": 199.9,
+    "netValue": 194.5,
+    "billingType": "PIX",
+    "status": "RECEIVED",
+    "dueDate": "2026-01-20",
+    "paymentDate": "2026-01-20",
+    "description": "PRO"
+  },
+  "customer": {
+    "id": "cus_001",
+    "name": "Cliente Exemplo",
+    "email": "cliente@exemplo.com"
+  },
+  "subscription": {
+    "id": "sub_001",
+    "customer": "cus_001",
+    "plan": "PRO",
+    "description": "Plano Pro Mensal"
+  }
+}
